@@ -1,0 +1,1634 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>三角洲行动手游 · 灵敏度调校</title>
+<meta name="description" content="通过滑屏速度、范围、稳定度与陀螺仪测试，生成《三角洲行动》手游灵敏度初始推荐值。纯本地计算，可离线使用。">
+<meta name="theme-color" content="#0c1014">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="灵敏度调校">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<style>
+:root{
+  --bg:#0c1014; --bg2:#111821; --card:#151e28; --card2:#1b2531;
+  --line:#27333f; --line2:#33414f;
+  --txt:#e8eef5; --dim:#8ea2b6; --dim2:#61758a;
+  --acc:#ffb02e; --acc-d:#c9861a; --ok:#3ad98a; --bad:#ff6b6b; --info:#5ab0ff;
+  --r:14px; --r-s:10px;
+  --safe-t:env(safe-area-inset-top,0px);
+  --safe-b:env(safe-area-inset-bottom,0px);
+  --safe-l:env(safe-area-inset-left,0px);
+  --safe-r:env(safe-area-inset-right,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--txt);
+  font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  overflow:hidden; overscroll-behavior:none;
+  -webkit-user-select:none; user-select:none;
+  -webkit-text-size-adjust:100%;
+}
+button{font:inherit;color:inherit;background:none;border:0;margin:0;cursor:pointer}
+h1,h2,h3,p{margin:0}
+.dim{color:var(--dim)}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+
+/* ---------- 竖屏提示 ---------- */
+.rotate{
+  position:fixed; inset:0; z-index:90; display:none;
+  flex-direction:column; align-items:center; justify-content:center; gap:10px;
+  padding:24px calc(24px + var(--safe-r)) calc(24px + var(--safe-b)) calc(24px + var(--safe-l));
+  background:rgba(8,12,16,.96); text-align:center;
+}
+.rotate.show{display:flex}
+.rotate .rot-ico{font-size:44px;line-height:1;color:var(--acc);animation:spin 3s ease-in-out infinite}
+@keyframes spin{0%,60%{transform:rotate(0)}80%,100%{transform:rotate(90deg)}}
+.rotate p{font-size:17px;font-weight:600}
+.rotate p.dim{font-size:13px;font-weight:400}
+
+/* ---------- 外壳 ---------- */
+.app{
+  position:fixed; inset:0; display:flex; flex-direction:column;
+  padding-left:var(--safe-l); padding-right:var(--safe-r);
+}
+.hdr{
+  display:flex; align-items:center; gap:12px;
+  padding:calc(10px + var(--safe-t)) 14px 10px;
+  background:linear-gradient(180deg,#0e151d 0%,rgba(14,21,29,.92) 100%);
+  border-bottom:1px solid var(--line);
+}
+.hdr h1{font-size:17px;letter-spacing:.5px}
+.hdr .sub{font-size:11.5px;color:var(--dim2);letter-spacing:.3px}
+.hdr-l{flex:1;min-width:0}
+.badge{
+  display:inline-block; padding:2px 6px; border-radius:6px; font-size:10.5px;
+  background:rgba(255,176,46,.12); color:var(--acc); border:1px solid rgba(255,176,46,.3);
+  vertical-align:middle; margin-left:6px; letter-spacing:.4px;
+}
+
+/* ---------- 步骤导航 ---------- */
+.steps{
+  display:flex; gap:6px; overflow-x:auto; padding:8px 12px;
+  background:var(--bg2); border-bottom:1px solid var(--line);
+  scrollbar-width:none;
+}
+.steps::-webkit-scrollbar{display:none}
+.steps button{
+  flex:0 0 auto; height:32px; padding:0 11px; border-radius:999px;
+  font-size:12.5px; color:var(--dim); background:#1a232e; border:1px solid var(--line);
+}
+.steps button.done{color:var(--ok);border-color:rgba(58,217,138,.35);background:rgba(58,217,138,.08)}
+.steps button.done::before{content:"✓ "}
+
+/* ---------- 滚动区 ---------- */
+main{
+  flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch;
+  padding:12px 12px calc(28px + var(--safe-b));
+  overscroll-behavior:contain;
+}
+main > * + *{margin-top:12px}
+
+/* ---------- 卡片 ---------- */
+.card{
+  background:var(--card); border:1px solid var(--line); border-radius:var(--r);
+  padding:14px;
+}
+.card > .ch{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
+.card .num{
+  width:22px;height:22px;flex:0 0 22px;border-radius:7px;display:grid;place-items:center;
+  font-size:12px;font-weight:700;background:rgba(255,176,46,.14);color:var(--acc);
+  border:1px solid rgba(255,176,46,.28); align-self:center;
+}
+.card h2{font-size:15px;font-weight:600;flex:1}
+.card .hint{font-size:12px;color:var(--dim2);margin:-4px 0 10px}
+.tag-opt{font-size:11px;padding:1px 6px;border-radius:5px;background:#1c2632;color:var(--dim);border:1px solid var(--line)}
+
+/* ---------- 按钮 ---------- */
+.btn{
+  min-height:48px; min-width:48px; padding:0 18px; border-radius:12px;
+  font-size:14.5px; font-weight:600; display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  background:var(--acc); color:#1a1205; border:1px solid var(--acc);
+  transition:transform .08s ease, filter .15s ease;
+}
+.btn:active{transform:scale(.97);filter:brightness(.92)}
+.btn.ghost{background:#1c2733;color:var(--txt);border-color:var(--line2)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:12.5px;border-radius:9px;font-weight:500}
+.btn.wide{width:100%}
+.btn:disabled{opacity:.42}
+.row-btns{display:flex;gap:8px;flex-wrap:wrap}
+
+/* ---------- 测试面板 ---------- */
+.pad{
+  position:relative; width:100%; height:clamp(150px,38vh,230px);
+  border-radius:var(--r-s);
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255,176,46,.06), transparent 62%),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.035) 0 1px, transparent 1px 28px),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.035) 0 1px, transparent 1px 28px),
+    #0e151d;
+  border:1px dashed var(--line2);
+  touch-action:none; overflow:hidden;
+  display:grid; place-items:center;
+}
+.pad.active{border-color:rgba(255,176,46,.6); background-color:#111a23}
+.pad .pad-hint{
+  position:absolute; inset:auto 12px 10px 12px; text-align:center;
+  font-size:12px; color:var(--dim2); pointer-events:none;
+}
+.pad .pad-live{
+  position:absolute; top:8px; left:10px; right:10px;
+  font-size:11.5px; color:var(--acc); pointer-events:none; letter-spacing:.3px;
+}
+.pad .cross{position:absolute;inset:0;pointer-events:none;opacity:.5}
+.pad .cross::before,.pad .cross::after{content:"";position:absolute;background:rgba(255,255,255,.09)}
+.pad .cross::before{left:50%;top:0;bottom:0;width:1px}
+.pad .cross::after{top:50%;left:0;right:0;height:1px}
+.pad .refline{
+  position:absolute; left:0; right:0; top:50%; height:2px;
+  background:linear-gradient(90deg,transparent,rgba(90,176,255,.55),transparent);
+}
+.pad .refline::after{
+  content:"参考线 · 尽量贴住它左右微调"; position:absolute; left:0; top:-18px;
+  font-size:10.5px; color:rgba(90,176,255,.8); padding-left:8px;
+}
+.meter{height:6px;border-radius:99px;background:#1b2531;overflow:hidden;margin:10px 0 6px}
+.meter > i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--acc-d),var(--acc));transition:width .2s ease}
+.status{font-size:12.5px;color:var(--dim)}
+.status b{color:var(--txt);font-weight:600}
+.status .ok{color:var(--ok)}
+.status .warn{color:var(--acc)}
+.status .bad{color:var(--bad)}
+
+/* ---------- 方向条 ---------- */
+.dirs{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.dirs span{
+  font-size:11.5px;padding:5px 9px;border-radius:8px;background:#1a232e;
+  border:1px solid var(--line);color:var(--dim2);
+}
+.dirs span.on{color:var(--ok);border-color:rgba(58,217,138,.4);background:rgba(58,217,138,.08)}
+
+/* ---------- 设备信息 ---------- */
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.kv div{background:var(--card2);border:1px solid var(--line);border-radius:var(--r-s);padding:8px 10px}
+.kv dt{font-size:11px;color:var(--dim2)}
+.kv dd{margin:2px 0 0;font-size:14px;font-weight:600}
+
+/* ---------- 分段选择 ---------- */
+.field{margin-top:12px}
+.field > label{display:block;font-size:12px;color:var(--dim);margin-bottom:6px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{
+  min-height:44px;padding:0 13px;border-radius:10px;font-size:13px;
+  background:#1a232e;border:1px solid var(--line);color:var(--dim);
+  display:inline-flex;align-items:center;gap:5px;
+}
+.seg button.on{background:rgba(255,176,46,.14);border-color:rgba(255,176,46,.55);color:var(--acc);font-weight:600}
+.seg button.on::after{content:"●";font-size:8px;opacity:.8}
+.seg button[data-val="auto"].on{background:#1f2a37;border-color:var(--line2);color:var(--dim)}
+.seg button[data-val="auto"].on::after{content:""}
+.manual-flag{font-size:10.5px;color:var(--acc);margin-left:6px;display:none}
+.seg.manual + .manual-flag{display:inline}
+
+/* ---------- 结果清单 ---------- */
+.grp{margin-top:14px}
+.grp:first-child{margin-top:0}
+.grp h3{
+  font-size:12px;letter-spacing:1.2px;color:var(--dim2);text-transform:uppercase;
+  padding-bottom:6px;border-bottom:1px solid var(--line);margin-bottom:8px;
+}
+.item{
+  display:grid; grid-template-columns:1fr auto; gap:2px 10px;
+  padding:9px 0; border-bottom:1px dashed rgba(39,51,63,.75);
+}
+.item:last-child{border-bottom:0}
+.item .n{font-size:13.5px;font-weight:500}
+.item .v{font-size:17px;font-weight:700;color:var(--acc);font-variant-numeric:tabular-nums;text-align:right}
+.item .v small{font-size:11px;color:var(--dim2);font-weight:400;margin-left:2px}
+.item .r{grid-column:1/-1;font-size:11.5px;color:var(--dim2);line-height:1.45;margin-top:2px}
+.empty{text-align:center;color:var(--dim2);font-size:13px;padding:26px 0}
+.note{
+  font-size:12px;color:var(--dim);background:rgba(90,176,255,.07);
+  border-left:3px solid rgba(90,176,255,.5);border-radius:0 8px 8px 0;
+  padding:8px 10px;margin-top:12px;line-height:1.5;
+}
+.note.warn{background:rgba(255,176,46,.08);border-left-color:rgba(255,176,46,.55)}
+
+/* ---------- 微调 ---------- */
+.tips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tips button{
+  min-height:42px;padding:0 12px;border-radius:10px;font-size:12.5px;
+  background:#1a232e;border:1px solid var(--line2);color:var(--txt);
+}
+.tips button:active{background:#22303f}
+.diff{margin-top:10px;border-radius:var(--r-s);border:1px solid var(--line);overflow:hidden}
+.diff .dh{padding:8px 10px;background:#1b2531;font-size:12px;color:var(--dim)}
+.diff ul{margin:0;padding:4px 0;list-style:none}
+.diff li{
+  display:flex;justify-content:space-between;gap:10px;padding:6px 10px;font-size:13px;
+  border-top:1px solid rgba(39,51,63,.6);
+}
+.diff li:first-child{border-top:0}
+.diff .arw{color:var(--dim2);font-size:12px}
+.diff .nv{color:var(--ok);font-weight:700;font-variant-numeric:tabular-nums}
+.diff .ov2{color:var(--dim2);font-variant-numeric:tabular-nums}
+.diff .why{padding:8px 10px;font-size:11.5px;color:var(--dim2);border-top:1px solid rgba(39,51,63,.6);background:#131b24}
+
+/* ---------- 算法说明 ---------- */
+details.rule{background:var(--card2);border:1px solid var(--line);border-radius:var(--r-s);padding:0;margin-top:12px}
+details.rule > summary{
+  list-style:none;padding:12px 12px;font-size:13px;color:var(--dim);
+  display:flex;align-items:center;justify-content:space-between;min-height:48px;
+}
+details.rule > summary::-webkit-details-marker{display:none}
+details.rule > summary::after{content:"展开";font-size:11.5px;color:var(--dim2)}
+details.rule[open] > summary::after{content:"收起"}
+details.rule .body{padding:0 12px 12px;font-size:12px;color:var(--dim);line-height:1.65}
+details.rule table{width:100%;border-collapse:collapse;margin:8px 0;font-size:11.5px}
+details.rule th,details.rule td{border:1px solid var(--line);padding:5px 6px;text-align:left;vertical-align:top}
+details.rule th{background:#1b2531;color:var(--dim2);font-weight:600;white-space:nowrap}
+
+/* ---------- 底部 ---------- */
+footer{padding:10px 0 2px;text-align:center;font-size:11px;color:var(--dim2);line-height:1.6}
+
+/* ---------- Toast ---------- */
+.toast{
+  position:fixed; left:50%; bottom:calc(22px + var(--safe-b)); transform:translate(-50%,20px);
+  max-width:min(86vw,420px); padding:10px 16px; border-radius:11px;
+  background:#22303f; border:1px solid var(--line2); color:var(--txt);
+  font-size:13px; text-align:center; opacity:0; pointer-events:none;
+  transition:opacity .18s ease, transform .18s ease; z-index:95;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- 横屏增强 ---------- */
+@media (orientation:landscape) and (min-width:640px){
+  main{padding:12px 16px calc(24px + var(--safe-b))}
+  #resultBody{display:grid;grid-template-columns:1fr 1fr;gap:0 22px;align-items:start}
+  #resultBody .grp{margin-top:0;margin-bottom:14px}
+  #resultBody .note{grid-column:1/-1}
+  .pad{height:clamp(140px,52vh,210px)}
+}
+@media (orientation:portrait) and (max-width:560px){
+  .rotate.show{display:flex}
+}
+@media (min-width:820px){
+  main > *{max-width:940px;margin-left:auto;margin-right:auto}
+}
+</style>
+</head>
+<body>
+
+<!-- 竖屏提示 -->
+<div class="rotate" id="rotate">
+  <div class="rot-ico">⟳</div>
+  <p>请横过手机</p>
+  <p class="dim">横屏时测试区更大，滑屏数据更接近实战</p>
+  <button class="btn ghost" id="rotateOk" style="margin-top:8px">仍然竖屏继续</button>
+</div>
+
+<div class="app">
+  <header class="hdr">
+    <div class="hdr-l">
+      <h1>灵敏度调校<span class="badge">PWA</span></h1>
+      <p class="sub">三角洲行动 · 手游 · 全本地计算</p>
+    </div>
+    <button class="btn sm ghost" id="jumpResult">结果</button>
+  </header>
+
+  <nav class="steps" id="steps">
+    <button data-go="card-dev">设备</button>
+    <button data-go="card-speed">① 手速</button>
+    <button data-go="card-range">② 范围</button>
+    <button data-go="card-stab">③ 稳定</button>
+    <button data-go="card-gyro">④ 陀螺仪</button>
+    <button data-go="card-feat">特征</button>
+    <button data-go="card-result">结果</button>
+  </nav>
+
+  <main id="main">
+
+    <!-- ============ 设备信息 ============ -->
+    <section class="card" id="card-dev">
+      <div class="ch"><span class="num">i</span><h2>设备信息</h2></div>
+      <div class="kv">
+        <div><dt>逻辑分辨率</dt><dd id="devRes" class="mono">—</dd></div>
+        <div><dt>物理像素 / DPR</dt><dd id="devDpr" class="mono">—</dd></div>
+        <div><dt>刷新率</dt><dd id="devFps" class="mono">—</dd></div>
+        <div><dt>触控采样率</dt><dd id="devTouch" class="mono">—</dd></div>
+        <div><dt>MDV（长宽比）</dt><dd id="devMdv" class="mono">—</dd></div>
+      </div>
+      <div class="field">
+        <label>触控采样率（浏览器读不到，请按机型选择）</label>
+        <div class="seg" id="segTouch">
+          <button data-val="low">低 120Hz</button>
+          <button data-val="mid">中 180Hz</button>
+          <button data-val="high">高 240Hz+</button>
+        </div>
+      </div>
+      <p class="hint" style="margin-top:10px">刷新率在首次点击后自动测量；采样率只影响开火垂直灵敏度的微调权重（±2%）。</p>
+    </section>
+
+    <!-- ============ ① 滑屏速度 ============ -->
+    <section class="card" id="card-speed">
+      <div class="ch"><span class="num">1</span><h2>滑屏速度测试</h2></div>
+      <p class="hint">像平时转视角一样，快速左右 / 上下滑动 <b>6 次</b>。每次尽量大幅、干脆。</p>
+      <div class="pad" id="padSpeed">
+        <div class="cross"></div>
+        <div class="pad-live" id="liveSpeed">在此区域滑动</div>
+        <div class="pad-hint">单指 · 快滑 · 不要停顿</div>
+      </div>
+      <div class="meter"><i id="progSpeed"></i></div>
+      <p class="status" id="statSpeed">已完成 <b>0 / 6</b> 次</p>
+      <div class="row-btns" style="margin-top:10px">
+        <button class="btn ghost sm" id="resetSpeed">重测</button>
+      </div>
+    </section>
+
+    <!-- ============ ② 滑屏范围 ============ -->
+    <section class="card" id="card-range">
+      <div class="ch"><span class="num">2</span><h2>滑屏范围测试</h2></div>
+      <p class="hint">从屏幕一端滑到另一端，三个方向各一次：左→右、右→左、上→下。以“仍然舒适、能重复”为准。</p>
+      <div class="pad" id="padRange">
+        <div class="cross"></div>
+        <div class="pad-live" id="liveRange">在此区域滑动</div>
+        <div class="pad-hint">单指 · 从一端到另一端</div>
+      </div>
+      <div class="dirs" id="dirChips">
+        <span data-dir="lr">左→右</span>
+        <span data-dir="rl">右→左</span>
+        <span data-dir="ud">上→下</span>
+      </div>
+      <p class="status" id="statRange" style="margin-top:10px">最大舒适距离：<b>—</b></p>
+      <div class="row-btns" style="margin-top:10px">
+        <button class="btn ghost sm" id="resetRange">重测</button>
+      </div>
+    </section>
+
+    <!-- ============ ③ 稳定度 ============ -->
+    <section class="card" id="card-stab">
+      <div class="ch"><span class="num">3</span><h2>稳定度测试</h2></div>
+      <p class="hint">贴着蓝色参考线做 <b>5 次</b> 小幅度左右微调（模拟压枪后微调 / 跟枪修正），尽量不让手指上下漂。</p>
+      <div class="pad" id="padStab">
+        <div class="cross"></div>
+        <div class="refline"></div>
+        <div class="pad-live" id="liveStab">在此区域滑动</div>
+        <div class="pad-hint">单指 · 小幅 · 贴住参考线</div>
+      </div>
+      <div class="meter"><i id="progStab"></i></div>
+      <p class="status" id="statStab">已完成 <b>0 / 5</b> 次</p>
+      <div class="row-btns" style="margin-top:10px">
+        <button class="btn ghost sm" id="resetStab">重测</button>
+      </div>
+    </section>
+
+    <!-- ============ ④ 陀螺仪（可选） ============ -->
+    <section class="card" id="card-gyro">
+      <div class="ch"><span class="num">4</span><h2>陀螺仪测试</h2><span class="tag-opt">可选</span></div>
+      <p class="hint">点开始后，像用陀螺仪跟枪那样左右小幅度转动手腕约 3 秒。不支持或权限失败会自动跳过，不影响其他结果。</p>
+      <div class="row-btns">
+        <button class="btn" id="gyroBtn">开始陀螺仪测试</button>
+        <button class="btn ghost sm" id="gyroSkip">跳过</button>
+      </div>
+      <div class="meter"><i id="progGyro"></i></div>
+      <p class="status" id="statGyro">未测试</p>
+    </section>
+
+    <!-- ============ 特征提取 ============ -->
+    <section class="card" id="card-feat">
+      <div class="ch"><span class="num">5</span><h2>特征提取</h2></div>
+      <p class="hint">默认由测试数据自动判定；可手动覆盖（例如你清楚自己实战是手腕党）。</p>
+
+      <div class="field">
+        <label>手速档位 <span class="manual-flag">手动</span></label>
+        <div class="seg" data-group="speed">
+          <button data-val="auto">自动</button>
+          <button data-val="slow">慢</button>
+          <button data-val="mid">中</button>
+          <button data-val="fast">快</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>移动范围档位 <span class="manual-flag">手动</span></label>
+        <div class="seg" data-group="range">
+          <button data-val="auto">自动</button>
+          <button data-val="small">小范围手指党</button>
+          <button data-val="mid">中等</button>
+          <button data-val="large">大范围手腕党</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>稳定度档位 <span class="manual-flag">手动</span></label>
+        <div class="seg" data-group="stab">
+          <button data-val="auto">自动</button>
+          <button data-val="steady">稳</button>
+          <button data-val="mid">中等</button>
+          <button data-val="shaky">抖</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>风格标签 <span class="manual-flag">手动</span></label>
+        <div class="seg" data-group="style">
+          <button data-val="auto">自动</button>
+          <button data-val="hold">稳架枪</button>
+          <button data-val="balanced">均衡</button>
+          <button data-val="aggro">激进跟枪</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>手感偏移（不动测试，整体平移 −20% ~ +20%）</label>
+        <div class="seg" id="segOffset">
+          <button data-val="-20">−20%</button>
+          <button data-val="-10">−10%</button>
+          <button data-val="0">0</button>
+          <button data-val="10">+10%</button>
+          <button data-val="20">+20%</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>倍镜曲线</label>
+        <div class="seg" id="segProfile">
+          <button data-val="steady">稳健（高倍更低）</button>
+          <button data-val="tactical">均衡</button>
+          <button data-val="aggressive">激进（贴脸优先）</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>MDV 取值</label>
+        <div class="seg" id="segMdv">
+          <button data-val="ratio">按设备长宽比</button>
+          <button data-val="fixed">通用 1.33</button>
+        </div>
+      </div>
+
+      <p class="status" id="featNote" style="margin-top:12px">尚未采到数据，全部按「中档」处理。</p>
+    </section>
+
+    <!-- ============ 结果 ============ -->
+    <section class="card" id="card-result">
+      <div class="ch"><span class="num">6</span><h2>灵敏度推荐清单</h2></div>
+      <div id="resultBody">
+        <p class="empty">完成上面至少一项测试后点「生成推荐值」，也可以直接生成中档初始值。</p>
+      </div>
+      <div class="row-btns" style="margin-top:12px">
+        <button class="btn wide" id="calcBtn">生成推荐值</button>
+        <button class="btn ghost" id="copyBtn">复制清单</button>
+      </div>
+      <div class="note warn">
+        推荐值只是<b>初始值</b>。进训练场按下面的顺序微调：先调总滑屏 → 再调开火 → 最后按常用倍镜逐档修；
+        每次只动一项、动 3~5 个单位、连打 3 个弹匣再决定。
+      </div>
+
+      <div class="grp" style="margin-top:16px">
+        <h3>训练场微调 · 症状 → 建议</h3>
+        <div class="tips" id="tips"></div>
+        <div id="tipOut"></div>
+      </div>
+
+      <details class="rule">
+        <summary>算法与映射规则（阈值 / 系数全公开）</summary>
+        <div class="body">
+          <p><b>1. 归一化指标</b>（消除机型差异）</p>
+          <table>
+            <tr><th>指标</th><th>算法</th><th>分档阈值</th></tr>
+            <tr><td>手速</td><td>6 次快滑瞬时速度峰值的平均值 ÷ 屏幕宽（宽/秒）</td><td>&lt;2.6 慢；2.6~4.2 中；&gt;4.2 快</td></tr>
+            <tr><td>范围</td><td>水平最大舒适滑动距离 ÷ 屏幕宽</td><td>&lt;0.55 小；0.55~0.80 中；&gt;0.80 大</td></tr>
+            <tr><td>稳定度</td><td>微调时垂直偏移的样本标准差 ÷ 屏幕宽 ×1000（‰）</td><td>&lt;6‰ 稳；6~14‰ 中；&gt;14‰ 抖</td></tr>
+            <tr><td>风格</td><td>aggro = 手速序 −(2 − 稳定序) + 1</td><td>≥2.5 激进；≤0.5 稳架枪；其余均衡</td></tr>
+          </table>
+          <p><b>2. 总滑屏灵敏度</b><br>
+            <span class="mono">总滑屏 = 125（游戏默认档）× 手速 × 范围 × 稳定 × 手感偏移</span><br>
+            手速 慢0.90/中1.00/快1.10；范围 小0.94/中1.00/大1.06；稳定 稳1.02/中1.00/抖0.96；
+            手感偏移 = 1 + 偏移%/100（−20%~+20%）。结果夹在 60~200。
+          </p>
+          <p><b>3. 水平 / 垂直（独立滑条，不跟总滑屏等比放大）</b><br>
+            总滑屏水平 = 100（慢 −2 / 快 +3）；总滑屏垂直 = 90（稳 +6 / 抖 −6）。
+          </p>
+          <p><b>4. 滑屏 MDV（屏幕距离系数）</b><br>
+            <span class="mono">MDV = 屏幕长边 ÷ 短边</span>，如 2622×1206 → 2.17；也可手动用通用值 1.33。<br>
+            它是按分辨率填的参数，不是手感旋钮：数值越大，同样的手指位移映射更远的准星位移。
+          </p>
+          <p><b>5. 开火灵敏度</b><br>
+            <span class="mono">总开火 = 总滑屏 × 0.885 × 稳定系数</span>（稳1.04 / 中1.00 / 抖0.96）；<br>
+            总开火水平 = 100（固定）；总开火垂直 = 100 + 稳定（稳 +8 / 抖 −6）+ 采样率（−2 / 0 / +2）。
+          </p>
+          <p><b>6. 镜头 / 开火转向灵敏度</b><br>
+            镜头转向 = 总滑屏 × 1.15；开火转向 = 总滑屏 × 1.10。
+          </p>
+          <p><b>7. 倍镜分档（镜头 / 开火 两套独立滑条）</b><br>
+            镜头占全局：82 / 82 / 80 / 76 / 72 / 68 / 65%（机瞄·2·3·4·5·6·7+）；<br>
+            开火占总开火：99 / 99 / 95 / 90 / 86 / 81 / 77%。<br>
+            手速快每档 +1~2 个百分点；倍镜曲线档位再乘：稳健 0.94（4 倍以上再 ×0.80）、均衡 1.00、激进 1.04（4 倍以上 ×1.08）。
+          </p>
+          <p><b>8. 陀螺仪</b><br>
+            <span class="mono">陀螺仪灵敏度 = 总滑屏 × 1.09 × (40 ÷ 平均角速度)^0.25</span>，夹在 0.85~1.35 倍；
+            垂直 = 85%；水平 = 100（固定）；开火 = ×1.03（转动稳）/ ×0.97（偏抖）；开火垂直 = 开火 × 85%；MDV 同滑屏。
+          </p>
+          <p>全程无随机数，同一组测试输入必然得到同一组输出。</p>
+        </div>
+      </details>
+    </section>
+
+    <footer>
+      本工具只做「测量 → 计算 → 展示」。<br>
+      不读取游戏内存、不模拟触控、不修改任何游戏文件。
+    </footer>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================
+     0. 常量与阈值  —— 与 README「映射规则表」一一对应
+     ========================================================= */
+
+  // 归一化阈值
+  var TH = {
+    speedSlow: 2.6,     // 手速：峰值速度均值 / 屏幕宽 < 2.6 宽/秒 → 慢
+    speedFast: 4.2,     //                          > 4.2      → 快
+    rangeSmall: 0.55,   // 范围：最大舒适水平距离 / 屏幕宽 < 0.55   → 小范围手指党
+    rangeLarge: 0.80,   //                              > 0.80   → 大范围手腕党
+    stabSteady: 6,      // 稳定：垂直偏移标准差 / 屏幕宽 ×1000 < 6‰  → 稳
+    stabShaky: 14,      //                                    > 14‰ → 抖
+    gyroRef: 40,        // 陀螺仪参考角速度 deg/s
+    gyroCvStable: 0.35  // 角速度变异系数 < 0.35 视为转动稳定
+  };
+
+  // ===== 量纲对齐游戏内实际滑条（据公开设置截图反推）=====
+  var BASE_TOTAL = 125;                                  // 总滑屏灵敏度：游戏默认档
+  var SPEED_G = { slow: 0.90, mid: 1.00, fast: 1.10 };
+  var RANGE_G = { small: 0.94, mid: 1.00, large: 1.06 };
+  var STAB_G  = { steady: 1.02, mid: 1.00, shaky: 0.96 };
+
+  // 水平/垂直是独立滑条，基准 100 / 90，不随总滑屏等比放大
+  var SWIPE_H_BASE = 100, SWIPE_V_BASE = 90;
+  var SWIPE_H_STEP = { slow: -2, mid: 0, fast: 3 };
+  var SWIPE_V_STEP = { steady: 6, mid: 0, shaky: -6 };
+
+  var FIRE_MUL   = 0.885;                                // 总开火 ≈ 总滑屏 × 0.885
+  var FIRE_STAB  = { steady: 1.04, mid: 1.00, shaky: 0.96 };
+  var FIRE_H_BASE = 100, FIRE_V_BASE = 100;
+  var FIRE_V_STEP = { steady: 8, mid: 0, shaky: -6 };
+  var SAMPLE_G   = { low: -2, mid: 0, high: 2 };         // 采样率 ±2 单位
+
+  var TURN_CAM = 1.15, TURN_FIRE = 1.10;                 // 转向灵敏度 = 总滑屏 × 系数
+
+  var TOT_MIN = 60, TOT_MAX = 200;
+
+  // 倍镜曲线：cam 为「占总滑屏」比例，fire 为「占总开火」比例
+  //   125 → 102 / 102 / 100 / 95 / 90 / 85 / 81 的实测配置即由此还原
+  var SCOPE_CURVE = [
+    { key: 'hip', label: '机瞄 / 红点 / 全息', cam: 0.82, fire: 0.99, sp: 0.020, st: 0.000 },
+    { key: 'x2',  label: '2 倍镜',            cam: 0.82, fire: 0.99, sp: 0.018, st: 0.000 },
+    { key: 'x3',  label: '3 倍镜',            cam: 0.80, fire: 0.95, sp: 0.016, st: 0.006 },
+    { key: 'x4',  label: '4 倍镜',            cam: 0.76, fire: 0.90, sp: 0.014, st: 0.012 },
+    { key: 'x5',  label: '5 倍镜',            cam: 0.72, fire: 0.86, sp: 0.012, st: 0.016 },
+    { key: 'x6',  label: '6 倍镜',            cam: 0.68, fire: 0.81, sp: 0.010, st: 0.020 },
+    { key: 'x7',  label: '7 倍镜及以上',      cam: 0.65, fire: 0.77, sp: 0.008, st: 0.022 }
+  ];
+
+  // 倍镜曲线档位：hi 只作用于 4 倍及以上
+  var PROFILE = {
+    steady:     { cam: 0.94, fire: 0.94, hi: 0.80 },   // 稳健：高倍更低，远战为主
+    tactical:   { cam: 1.00, fire: 1.00, hi: 1.00 },   // 均衡
+    aggressive: { cam: 1.04, fire: 1.04, hi: 1.08 }    // 激进：贴脸转身优先
+  };
+
+  // 陀螺仪：实测 总滑屏125 → 陀螺仪136 / 垂直115 / 水平100 / 开火136
+  var GYRO_BASE = 1.09, GYRO_V = 0.85, GYRO_H = 100, GYRO_EXP = 0.25;
+
+  var MDV_FALLBACK = 1.33;   // 通用默认值（4:3 屏）；实际按设备长宽比计算
+
+
+  var LABEL = {
+    speed: { slow: '慢', mid: '中', fast: '快' },
+    range: { small: '小范围手指党', mid: '中等范围', large: '大范围手腕党' },
+    stab:  { steady: '稳', mid: '中等', shaky: '抖' },
+    style: { hold: '稳架枪', balanced: '均衡', aggro: '激进跟枪' }
+  };
+
+  /* =========================================================
+     1. 状态
+     ========================================================= */
+  var S = {
+    device: { w: 0, h: 0, dpr: 1, fps: 0, sampling: 'mid', ratio: 0 },
+    speed:  { done: false, swipes: [], peaks: [], avgPeak: 0, peak: 0, avg: 0, dist: 0 },
+    range:  { lr: 0, rl: 0, ud: 0, has: { lr: false, rl: false, ud: false }, done: false },
+    stab:   { done: false, swipes: 0, n: 0, sy: 0, sy2: 0, travel: 0 },
+    gyro:   { status: 'idle', mean: 0, std: 0, cv: 0, n: 0, note: '' },
+    metrics: { speedWps: null, rangeRatio: null, rangePx: 0, stabPm: null, stabPx: 0, gyroMean: null },
+    feat:   { speed: 'mid', range: 'mid', stab: 'mid', style: 'balanced',
+              ov: { speed: false, range: false, stab: false, style: false } },
+    profile: 'tactical',   // 倍镜曲线：steady / tactical / aggressive
+    offset: 0,             // 手感偏移（%）：-20 / -10 / 0 / +10 / +20
+    mdvMode: 'ratio',      // ratio = 按设备长宽比；fixed = 通用 1.33
+    result: null
+  };
+
+  /* =========================================================
+     2. 工具函数
+     ========================================================= */
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function ci(v, a, b) { return Math.round(clamp(v, a, b)); }
+  function r2(v) { return Math.round(v * 100) / 100; }
+  function mean(a) { if (!a.length) return 0; var s = 0; for (var i = 0; i < a.length; i++) s += a[i]; return s / a.length; }
+  function fmt(n) { return Math.abs(n) >= 100 ? Math.round(n) : r2(n); }
+
+  // 指针事件时间戳：优先 event.timeStamp（与 performance.now 同源时），否则 performance.now()
+  function nowMs(e) {
+    var p = performance.now();
+    if (e && typeof e.timeStamp === 'number' && e.timeStamp > 0 && Math.abs(e.timeStamp - p) < 3000) return e.timeStamp;
+    return p;
+  }
+
+  var toastEl = $('#toast'), toastTimer = 0;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 1900);
+  }
+
+  // 样本方差（无偏估计）
+  function varOf(n, sy, sy2) {
+    if (n < 2) return 0;
+    var m = sy / n;
+    var v = sy2 / n - m * m;
+    if (v < 0) v = 0;
+    return v * n / (n - 1);
+  }
+
+  /* =========================================================
+     3. 设备信息
+     ========================================================= */
+  function readDevice() {
+    S.device.w = window.innerWidth || document.documentElement.clientWidth;
+    S.device.h = window.innerHeight || document.documentElement.clientHeight;
+    S.device.dpr = window.devicePixelRatio || 1;
+    // MDV = 屏幕长边 ÷ 短边（与游戏内按分辨率算 MDV 的口径一致）
+    var pw = (window.screen && screen.width) || S.device.w;
+    var ph = (window.screen && screen.height) || S.device.h;
+    S.device.ratio = r2(Math.max(pw, ph) / Math.max(Math.min(pw, ph), 1));
+    if (!isFinite(S.device.ratio) || S.device.ratio < 1) S.device.ratio = MDV_FALLBACK;
+    $('#devRes').textContent = S.device.w + ' × ' + S.device.h;
+    $('#devDpr').textContent = Math.round(S.device.w * S.device.dpr) + 'px @' + S.device.dpr + 'x';
+    if ($('#devMdv')) $('#devMdv').textContent = S.device.ratio.toFixed(2);
+    $('#devTouch').textContent = S.device.sampling === 'low' ? '低 120Hz'
+      : S.device.sampling === 'high' ? '高 240Hz+' : '中 180Hz';
+  }
+
+  // 刷新率：取帧间隔中位数，忽略长卡顿帧
+  function measureRefresh() {
+    var deltas = [], last = 0, start = 0, frames = 0;
+    function tick(t) {
+      if (!start) { start = t; last = t; }
+      else { var d = t - last; last = t; if (d > 0 && d < 80) deltas.push(d); }
+      frames++;
+      if (t - start < 700 && frames < 200) { requestAnimationFrame(tick); return; }
+      if (deltas.length < 8) { $('#devFps').textContent = '读取失败'; return; }
+      deltas.sort(function (a, b) { return a - b; });
+      var med = deltas[Math.floor(deltas.length / 2)];
+      var fps = 1000 / med;
+      // 归到常见档位，避免 59.7 / 119.4 这种抖动
+      var cand = [60, 90, 120, 144, 165];
+      var best = Math.round(fps);
+      for (var i = 0; i < cand.length; i++) { if (Math.abs(cand[i] - fps) < 6) { best = cand[i]; break; } }
+      S.device.fps = best;
+      $('#devFps').textContent = best + ' Hz';
+    }
+    requestAnimationFrame(tick);
+  }
+
+  /* =========================================================
+     4. 通用滑屏追踪器
+     —— 只跟踪第一根手指（activePointer 单值），符合移动端实战手感
+     ========================================================= */
+  function createTracker(pad, hooks) {
+    var pid = null, t0 = 0, x0 = 0, y0 = 0, lx = 0, ly = 0, lt = 0;
+    var dist = 0, peak = 0, sy = 0, sy2 = 0, n = 0, lastPaint = 0;
+
+    pad.addEventListener('pointerdown', function (e) {
+      if (pid !== null) return;                       // 已有手指在跟踪 → 忽略
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      pid = e.pointerId;
+      try { pad.setPointerCapture(pid); } catch (err) {}
+      var t = nowMs(e);
+      t0 = lt = t; x0 = lx = e.clientX; y0 = ly = e.clientY;
+      dist = 0; peak = 0; sy = 0; sy2 = 0; n = 0;
+      pad.classList.add('active');
+      if (hooks.onDown) hooks.onDown();
+      e.preventDefault();
+    }, { passive: false });
+
+    pad.addEventListener('pointermove', function (e) {
+      if (pid === null || e.pointerId !== pid) return;  // 第二根手指 / 其他指针忽略
+      var t = nowMs(e);
+      var dx = e.clientX - lx, dy = e.clientY - ly;
+      var dt = t - lt;
+      if (dt >= 6) {                                    // 瞬时速度，6ms 防止除以过小时间
+        var v = Math.sqrt(dx * dx + dy * dy) / dt * 1000;
+        if (v > peak) peak = v;
+        lx = e.clientX; ly = e.clientY; lt = t;
+      }
+      dist += Math.sqrt(dx * dx + dy * dy);
+      var oy = e.clientY - y0;
+      sy += oy; sy2 += oy * oy; n++;
+      if (hooks.onLive && t - lastPaint > 60) {
+        lastPaint = t;
+        hooks.onLive({ v: peak, dist: dist, oy: oy, n: n });
+      }
+      e.preventDefault();
+    }, { passive: false });
+
+    function end(e) {
+      if (pid === null || e.pointerId !== pid) return;
+      var t = nowMs(e);
+      var dur = Math.max(t - t0, 1);
+      var res = {
+        dx: e.clientX - x0, dy: e.clientY - y0, dist: dist, dur: dur,
+        peak: peak, avg: dist / dur * 1000,
+        sy: sy, sy2: sy2, n: n
+      };
+      pid = null;
+      pad.classList.remove('active');
+      if (hooks.onUp) hooks.onUp(res);
+    }
+    pad.addEventListener('pointerup', end);
+    pad.addEventListener('pointercancel', end);
+    pad.addEventListener('lostpointercapture', function (e) { if (pid === e.pointerId) end(e); });
+  }
+
+  /* =========================================================
+     5. ① 滑屏速度测试
+     ========================================================= */
+  var NEED_SPEED = 6, MIN_SWIPE_PX = 40;
+
+  function updateSpeedUI() {
+    var cnt = S.speed.swipes.length;
+    $('#progSpeed').style.width = (cnt / NEED_SPEED * 100) + '%';
+    var txt = '已完成 <b>' + cnt + ' / ' + NEED_SPEED + '</b> 次';
+    if (cnt) {
+      txt += '　·　峰值速度 <b>' + Math.round(S.speed.avgPeak) + '</b> px/s';
+      txt += '　·　归一化 <b>' + r2(S.speed.avgPeak / S.device.w) + '</b> 宽/秒';
+    }
+    if (S.speed.done) txt += '　<span class="ok">已完成</span>';
+    $('#statSpeed').innerHTML = txt;
+    markStep('card-speed', S.speed.done);
+  }
+
+  function finishSpeed() {
+    var peaks = S.speed.peaks, avgs = [], dists = [];
+    for (var i = 0; i < S.speed.swipes.length; i++) {
+      avgs.push(S.speed.swipes[i].avg);
+      dists.push(S.speed.swipes[i].dist);
+    }
+    S.speed.avgPeak = mean(peaks);
+    S.speed.peak = Math.max.apply(null, peaks);
+    S.speed.avg = mean(avgs);
+    S.speed.dist = mean(dists);
+    S.speed.done = true;
+    S.metrics.speedWps = S.speed.avgPeak / Math.max(S.device.w, 1);
+    updateSpeedUI();
+    refreshFeatures();
+    toast('速度测试完成，手速已判定');
+  }
+
+  function resetSpeed() {
+    S.speed = { done: false, swipes: [], peaks: [], avgPeak: 0, peak: 0, avg: 0, dist: 0 };
+    S.metrics.speedWps = null;
+    $('#liveSpeed').textContent = '在此区域滑动';
+    updateSpeedUI();
+    if (!S.feat.ov.speed) refreshFeatures();
+  }
+
+  createTracker($('#padSpeed'), {
+    onDown: function () { $('#liveSpeed').textContent = '采样中…'; },
+    onLive: function (d) { $('#liveSpeed').textContent = '峰值 ' + Math.round(d.v) + ' px/s'; },
+    onUp: function (res) {
+      $('#liveSpeed').textContent = '本次峰值 ' + Math.round(res.peak) + ' px/s';
+      if (res.dist < MIN_SWIPE_PX) { toast('滑动太短，请像转视角一样大幅快滑'); return; }
+      if (S.speed.done) { toast('已测完 6 次，想重来请点「重测」'); return; }
+      S.speed.swipes.push(res);
+      S.speed.peaks.push(res.peak);
+      if (S.speed.swipes.length >= NEED_SPEED) finishSpeed();
+      else {
+        S.speed.avgPeak = mean(S.speed.peaks);
+        updateSpeedUI();
+      }
+    }
+  });
+
+  /* =========================================================
+     6. ② 滑屏范围测试（左→右 / 右→左 / 上→下）
+     ========================================================= */
+  var MIN_RANGE_PX = 60;
+
+  function updateRangeUI() {
+    var h = Math.max(S.range.lr, S.range.rl);
+    $$('#dirChips span').forEach(function (el) {
+      el.classList.toggle('on', !!S.range.has[el.getAttribute('data-dir')]);
+    });
+    var txt = '最大舒适水平距离：<b>' + (h ? Math.round(h) + ' px' : '—') + '</b>';
+    if (h) txt += '　·　屏宽占比 <b>' + Math.round(h / S.device.w * 100) + '%</b>';
+    if (S.range.has.ud) txt += '　·　垂直 <b>' + Math.round(S.range.ud) + ' px</b>';
+    if (S.range.has.lr && S.range.has.rl && S.range.has.ud) txt += '　<span class="ok">已完成</span>';
+    $('#statRange').innerHTML = txt;
+    markStep('card-range', S.range.has.lr && S.range.has.rl && S.range.has.ud);
+  }
+
+  function finishRange() {
+    var h = Math.max(S.range.lr, S.range.rl);
+    S.metrics.rangePx = h;
+    S.metrics.rangeRatio = h / Math.max(S.device.w, 1);
+    S.range.done = true;
+    updateRangeUI();
+    refreshFeatures();
+    toast('范围测试完成');
+  }
+
+  function resetRange() {
+    S.range = { lr: 0, rl: 0, ud: 0, has: { lr: false, rl: false, ud: false }, done: false };
+    S.metrics.rangeRatio = null; S.metrics.rangePx = 0;
+    $('#liveRange').textContent = '在此区域滑动';
+    updateRangeUI();
+    if (!S.feat.ov.range) refreshFeatures();
+  }
+
+  createTracker($('#padRange'), {
+    onDown: function () { $('#liveRange').textContent = '采样中…'; },
+    onLive: function (d) { $('#liveRange').textContent = '本次 ' + Math.round(d.dist) + ' px'; },
+    onUp: function (res) {
+      var adx = Math.abs(res.dx), ady = Math.abs(res.dy);
+      if (res.dist < MIN_RANGE_PX) { toast('距离太短，请从一端滑到另一端'); return; }
+      var kind = null;
+      if (adx > ady * 1.6) kind = res.dx > 0 ? 'lr' : 'rl';
+      else if (ady > adx * 1.6) kind = 'ud';
+
+      if (!kind) { toast('请沿水平或垂直方向直着滑'); return; }
+      if (kind === 'ud' && res.dy < 0) { toast('这次是上滑，请从屏幕上方滑到下方（上→下）'); return; }
+
+      if (kind === 'lr') { S.range.lr = Math.max(S.range.lr, adx); S.range.has.lr = true; }
+      if (kind === 'rl') { S.range.rl = Math.max(S.range.rl, adx); S.range.has.rl = true; }
+      if (kind === 'ud') { S.range.ud = Math.max(S.range.ud, ady); S.range.has.ud = true; }
+
+      $('#liveRange').textContent = '本次 ' + Math.round(res.dist) + ' px';
+      updateRangeUI();
+      // 三个方向各一次才算完成：左→右、右→左、上→下
+      if (S.range.has.lr && S.range.has.rl && S.range.has.ud) finishRange();
+    }
+  });
+
+  /* =========================================================
+     7. ③ 稳定度测试（垂直抖动方差）
+     ========================================================= */
+  var NEED_STAB = 5;
+
+  function updateStabUI() {
+    $('#progStab').style.width = (S.stab.swipes / NEED_STAB * 100) + '%';
+    var txt = '已完成 <b>' + S.stab.swipes + ' / ' + NEED_STAB + '</b> 次';
+    if (S.stab.n > 2) {
+      var sd = Math.sqrt(varOf(S.stab.n, S.stab.sy, S.stab.sy2));
+      txt += '　·　垂直抖动 σ <b>' + r2(sd) + '</b> px';
+      txt += '　·　归一化 <b>' + r2(sd / Math.max(S.device.w, 1) * 1000) + '</b> ‰';
+    }
+    if (S.stab.done) txt += '　<span class="ok">已完成</span>';
+    $('#statStab').innerHTML = txt;
+    markStep('card-stab', S.stab.done);
+  }
+
+  function finishStab() {
+    if (S.stab.n < 4) { toast('样本太少，再滑几次'); return; }
+    var v = varOf(S.stab.n, S.stab.sy, S.stab.sy2);
+    var sd = Math.sqrt(v);
+    S.stab.done = true;
+    S.metrics.stabPx = sd;
+    S.metrics.stabPm = sd / Math.max(S.device.w, 1) * 1000;
+    updateStabUI();
+    refreshFeatures();
+    toast('稳定度测试完成');
+  }
+
+  function resetStab() {
+    S.stab = { done: false, swipes: 0, n: 0, sy: 0, sy2: 0, travel: 0 };
+    S.metrics.stabPm = null; S.metrics.stabPx = 0;
+    $('#liveStab').textContent = '在此区域滑动';
+    updateStabUI();
+    if (!S.feat.ov.stab) refreshFeatures();
+  }
+
+  createTracker($('#padStab'), {
+    onDown: function () { $('#liveStab').textContent = '采样中…'; },
+    onLive: function (d) { $('#liveStab').textContent = '垂直偏移 ' + r2(Math.abs(d.oy)) + ' px'; },
+    onUp: function (res) {
+      if (res.n < 3) { toast('太短了，左右小幅多滑一点'); return; }
+      if (S.stab.done) { toast('已测完，想重来请点「重测」'); return; }
+      S.stab.swipes++;
+      S.stab.n += res.n;
+      S.stab.sy += res.sy;
+      S.stab.sy2 += res.sy2;
+      S.stab.travel += res.dist;
+      updateStabUI();
+      if (S.stab.swipes >= NEED_STAB) {
+        if (S.stab.travel < S.device.w * 0.2) toast('提示：这次幅度偏小，结果可能偏乐观');
+        finishStab();
+      }
+    }
+  });
+
+  /* =========================================================
+     8. ④ 陀螺仪测试（可选，iOS 需按钮手势内 requestPermission）
+     ========================================================= */
+  function setGyroUI(pct, text, cls) {
+    $('#progGyro').style.width = clamp(pct, 0, 100) + '%';
+    $('#statGyro').innerHTML = cls ? '<span class="' + cls + '">' + text + '</span>' : text;
+    markStep('card-gyro', S.gyro.status === 'done');
+  }
+
+  function gyroSkip(text) {
+    S.gyro = { status: 'skipped', mean: 0, std: 0, cv: 0, n: 0, note: text };
+    setGyroUI(0, text + '　<span class="warn">已跳过</span>');
+    $('#gyroBtn').disabled = true;
+    refreshFeatures();
+  }
+
+  function startGyro() {
+    if (S.gyro.status === 'running' || S.gyro.status === 'done') return;
+    S.gyro = { status: 'running', mean: 0, std: 0, cv: 0, n: 0, note: '' };
+    var DME = window.DeviceMotionEvent;
+    if (!DME) { gyroSkip('此浏览器不提供 DeviceMotion 传感器接口'); return; }
+
+    function begin() {
+      var mags = [];
+      var onMotion = function (ev) {
+        var rr = ev.rotationRate;
+        if (!rr) return;
+        var a = rr.alpha || 0, b = rr.beta || 0, g = rr.gamma || 0;
+        var m = Math.sqrt(a * a + b * b + g * g);
+        if (isFinite(m)) mags.push(m);
+      };
+      window.addEventListener('devicemotion', onMotion, { passive: true });
+
+      var t0 = performance.now();
+      setGyroUI(2, '请左右小幅度转动手腕…');
+      var timer = setInterval(function () {
+        var el = performance.now() - t0;
+        setGyroUI(2 + el / 3200 * 96, '采样中 ' + Math.min(99, Math.round(el / 3200 * 100)) + '%　·　样本 ' + mags.length);
+      }, 100);
+
+      setTimeout(function () {
+        clearInterval(timer);
+        window.removeEventListener('devicemotion', onMotion);
+        if (mags.length < 10) { gyroSkip('未采样到陀螺仪数据（模拟器 / 桌面浏览器 / 传感器被禁用）'); return; }
+        var mu = mean(mags);
+        var ss = 0;
+        for (var i = 0; i < mags.length; i++) { var d = mags[i] - mu; ss += d * d; }
+        var sd = Math.sqrt(ss / Math.max(mags.length - 1, 1));
+        S.gyro = {
+          status: 'done', mean: mu, std: sd,
+          cv: mu > 0.01 ? sd / mu : 0, n: mags.length, note: ''
+        };
+        S.metrics.gyroMean = mu;
+        setGyroUI(100, '平均角速度 <b>' + Math.round(mu) + '</b> deg/s　·　稳定性 CV <b>' + r2(S.gyro.cv) + '</b>'
+          + (S.gyro.cv < TH.gyroCvStable ? '　<span class="ok">平稳</span>' : '　<span class="warn">偏抖</span>'), '');
+        refreshFeatures();
+        toast('陀螺仪测试完成');
+      }, 3300);
+    }
+
+    // iOS 13+：必须在用户手势内调用 requestPermission
+    if (typeof DME.requestPermission === 'function') {
+      setGyroUI(1, '等待陀螺仪权限…');
+      var p;
+      try { p = DME.requestPermission(); }
+      catch (err) { gyroSkip('陀螺仪权限请求异常（' + ((err && err.name) || 'Error') + '）'); return; }
+      Promise.resolve(p).then(function (state) {
+        if (state === 'granted') { begin(); }
+        else { gyroSkip('陀螺仪权限未授予'); }
+      }).catch(function (err) {
+        gyroSkip('陀螺仪权限失败（' + ((err && err.name) || 'Error') + '）');
+      });
+      return;
+    }
+
+    begin();
+  }
+
+  /* =========================================================
+     9. 特征提取（自动 + 手动覆盖）
+     ========================================================= */
+  function autoFeat() {
+    var m = S.metrics;
+    var speed = m.speedWps == null ? 'mid'
+      : (m.speedWps < TH.speedSlow ? 'slow' : (m.speedWps > TH.speedFast ? 'fast' : 'mid'));
+    var range = m.rangeRatio == null ? 'mid'
+      : (m.rangeRatio < TH.rangeSmall ? 'small' : (m.rangeRatio > TH.rangeLarge ? 'large' : 'mid'));
+    var stab = m.stabPm == null ? 'mid'
+      : (m.stabPm < TH.stabSteady ? 'steady' : (m.stabPm > TH.stabShaky ? 'shaky' : 'mid'));
+
+    var si = speed === 'slow' ? 0 : (speed === 'fast' ? 2 : 1);
+    var ti = stab === 'steady' ? 0 : (stab === 'shaky' ? 2 : 1);
+    var aggro = si - (2 - ti) + 1;
+    var style = aggro >= 2.5 ? 'aggro' : (aggro <= 0.5 ? 'hold' : 'balanced');
+    return { speed: speed, range: range, stab: stab, style: style, aggro: aggro };
+  }
+
+  function effFeat() {
+    var a = autoFeat();
+    return {
+      speed: S.feat.ov.speed ? S.feat.speed : a.speed,
+      range: S.feat.ov.range ? S.feat.range : a.range,
+      stab:  S.feat.ov.stab  ? S.feat.stab  : a.stab,
+      style: S.feat.ov.style ? S.feat.style : a.style
+    };
+  }
+
+  function refreshFeatures() {
+    var a = autoFeat(), e = effFeat();
+
+    ['speed', 'range', 'stab', 'style'].forEach(function (k) {
+      var seg = $('.seg[data-group="' + k + '"]');
+      seg.classList.toggle('manual', !!S.feat.ov[k]);
+      $$('button', seg).forEach(function (b) {
+        var v = b.getAttribute('data-val');
+        var on = (v === 'auto') ? !S.feat.ov[k] : (e[k] === v);
+        b.classList.toggle('on', on);
+      });
+    });
+
+    var lines = [];
+    lines.push('手速 <b>' + LABEL.speed[e.speed] + '</b>' + (S.metrics.speedWps == null ? '（未测·默认中）' : '（' + r2(S.metrics.speedWps) + ' 宽/秒）'));
+    lines.push('范围 <b>' + LABEL.range[e.range] + '</b>' + (S.metrics.rangeRatio == null ? '（未测·默认中）' : '（' + Math.round(S.metrics.rangeRatio * 100) + '% 屏宽）'));
+    lines.push('稳定 <b>' + LABEL.stab[e.stab] + '</b>' + (S.metrics.stabPm == null ? '（未测·默认中）' : '（' + r2(S.metrics.stabPm) + '‰）'));
+    lines.push('风格 <b>' + LABEL.style[e.style] + '</b>');
+    $('#featNote').innerHTML = lines.join('　·　');
+
+    if (S.result) renderResult();
+  }
+
+  /* =========================================================
+     10. 映射引擎（确定性，无随机数）
+     ========================================================= */
+  function compute() {
+    var f = effFeat();
+    var prof = PROFILE[S.profile] || PROFILE.tactical;
+    var off = 1 + (S.offset || 0) / 100;
+
+    // 10.1 MDV = 屏幕长边 ÷ 短边（屏幕距离系数，按分辨率口径）
+    var mdv = S.mdvMode === 'fixed' ? MDV_FALLBACK : (S.device.ratio || MDV_FALLBACK);
+
+    // 10.2 总滑屏灵敏度：基线 125 × 三项因子 × 手感偏移
+    var gSpeed = SPEED_G[f.speed], gRange = RANGE_G[f.range], gStab = STAB_G[f.stab];
+    var combo = gSpeed * gRange * gStab;
+    var total = ci(BASE_TOTAL * combo * off, TOT_MIN, TOT_MAX);
+
+    // 10.3 水平/垂直：独立滑条，基准 100 / 90，不随总滑屏等比放大
+    var swipe = {
+      total: total,
+      h: ci(SWIPE_H_BASE + SWIPE_H_STEP[f.speed], 1, 200),
+      v: ci(SWIPE_V_BASE + SWIPE_V_STEP[f.stab], 1, 200),
+      mdv: mdv
+    };
+
+    // 10.4 镜头/开火 的转向灵敏度
+    var turn = { cam: ci(total * TURN_CAM, 1, 200), fire: ci(total * TURN_FIRE, 1, 200) };
+
+    // 10.5 开火
+    var fireTotal = ci(total * FIRE_MUL * FIRE_STAB[f.stab], 20, 200);
+    var fire = {
+      total: fireTotal,
+      h: ci(FIRE_H_BASE, 1, 200),
+      v: ci(FIRE_V_BASE + FIRE_V_STEP[f.stab] + SAMPLE_G[S.device.sampling], 1, 200)
+    };
+
+    // 10.6 倍镜：镜头 / 开火 两套独立滑条
+    var spAdj = f.speed === 'fast' ? 1 : (f.speed === 'slow' ? -1 : 0);
+    var stAdj = f.stab === 'steady' ? 1 : (f.stab === 'shaky' ? -1 : 0);
+    var scopes = SCOPE_CURVE.map(function (t, i) {
+      var hi = i >= 3 ? prof.hi : 1;                       // 4 倍及以上才受曲线档位影响
+      var camR = clamp((t.cam + spAdj * t.sp + stAdj * t.st) * prof.cam * hi, 0.20, 1.00);
+      var fireR = clamp((t.fire + spAdj * t.sp * 0.8 + stAdj * t.st * 0.8) * prof.fire * hi, 0.18, 1.05);
+      return {
+        key: t.key, label: t.label,
+        cam: ci(total * camR, 1, 200),
+        fire: ci(fireTotal * fireR, 1, 200),
+        camPct: Math.round(camR * 100), firePct: Math.round(fireR * 100)
+      };
+    });
+
+    // 10.7 陀螺仪（仅测试完成时输出）
+    var gyro = null;
+    if (S.gyro.status === 'done') {
+      var om = Math.max(S.gyro.mean, 8);
+      var gMul = clamp(GYRO_BASE * Math.pow(TH.gyroRef / om, GYRO_EXP), 0.85, 1.35);
+      var stable = S.gyro.cv < TH.gyroCvStable;
+      var gTotal = ci(total * gMul, 40, 200);
+      var gFire = ci(gTotal * (stable ? 1.03 : 0.97), 1, 200);
+      gyro = {
+        total: gTotal,
+        v: ci(gTotal * GYRO_V, 1, 200),
+        h: GYRO_H,
+        fire: gFire,
+        fireV: ci(gFire * GYRO_V, 1, 200),
+        mdv: mdv,
+        mul: r2(gMul),
+        stable: stable,
+        omega: Math.round(S.gyro.mean)
+      };
+    }
+
+    S.result = {
+      swipe: swipe, fire: fire, turn: turn, scopes: scopes, gyro: gyro, feat: f,
+      mdv: mdv,
+      meta: {
+        gSpeed: gSpeed, gRange: gRange, gStab: gStab,
+        combo: r2(combo), off: r2(off), ratio: S.device.ratio,
+        profile: S.profile
+      }
+    };
+    renderResult();
+  }
+
+  /* =========================================================
+     11. 结果渲染
+     ========================================================= */
+  function item(name, value, reason, unit) {
+    return '<div class="item"><div class="n">' + name + '</div>'
+      + '<div class="v">' + value + (unit ? '<small>' + unit + '</small>' : '') + '</div>'
+      + '<div class="r">' + reason + '</div></div>';
+  }
+
+  function renderResult() {
+    var R = S.result;
+    if (!R) return;
+    var f = R.feat, m = R.meta;
+    var html = '';
+
+    var mdvTxt = R.mdv.toFixed(2);
+
+    html += '<div class="grp"><h3>滑屏 · 全局</h3>';
+    html += item('总滑屏灵敏度', R.swipe.total, '基线 125（游戏默认档）× 手速 ' + m.gSpeed + ' × 范围 ' + m.gRange
+      + ' × 稳定 ' + m.gStab + (m.off !== 1 ? ' × 手感偏移 ' + m.off : '') + ' ＝ ' + m.combo
+      + '（' + LABEL.speed[f.speed] + ' / ' + LABEL.range[f.range] + ' / ' + LABEL.stab[f.stab] + '）');
+    html += item('总滑屏水平灵敏度', R.swipe.h, '独立滑条，基准 100'
+      + (f.speed === 'fast' ? '，手速快 +3' : f.speed === 'slow' ? '，手速慢 −2' : '')
+      + '：横向转身余量，不跟总滑屏一起放大');
+    html += item('总滑屏垂直灵敏度', R.swipe.v, '独立滑条，基准 90'
+      + (f.stab === 'shaky' ? '，稳定度低 −6' : f.stab === 'steady' ? '，稳定度高 +6' : '')
+      + '：枪口一直往上飘就加它，压过头就减');
+    html += item('滑屏 MDV', mdvTxt, '屏幕距离系数 = 屏幕长边 ÷ 短边（本机 ' + m.ratio + '）'
+      + (S.mdvMode === 'fixed' ? '，当前用通用值 1.33' : '') + '：按分辨率填，不是手感旋钮');
+    html += item('滑屏开火 MDV', mdvTxt, '与滑屏 MDV 同值，开火页要单独再填一次');
+    html += '</div>';
+
+    html += '<div class="grp"><h3>镜头 / 开火 · 主滑条</h3>';
+    html += item('镜头转向灵敏度', R.turn.cam, '≈ 总滑屏 × 1.15：不开镜大范围转身，验收标准是「一次滑屏接近 180°」');
+    html += item('开火转向灵敏度', R.turn.fire, '≈ 总滑屏 × 1.10：比镜头略低，开火瞬间不容易甩过头');
+    html += item('总开火灵敏度', R.fire.total, '总滑屏 × 0.885 × 稳定系数 ' + FIRE_STAB[f.stab]
+      + (f.stab === 'steady' ? '（稳定度高 → 开火可提高）' : (f.stab === 'shaky' ? '（稳定度低 → 保守）' : '（中等 → 常规比例）')));
+    html += item('总开火水平灵敏度', R.fire.h, '独立滑条，基准 100：扫射转移靠它，一般不超过 110');
+    html += item('总开火垂直灵敏度', R.fire.v, '独立滑条，基准 100'
+      + (f.stab === 'steady' ? ' +8' : (f.stab === 'shaky' ? ' −6' : ''))
+      + '，采样率 ' + (SAMPLE_G[S.device.sampling] >= 0 ? '+' : '') + SAMPLE_G[S.device.sampling]
+      + '：压枪下拖吃力加它，压过头减它');
+    html += '</div>';
+
+    html += '<div class="grp"><h3>倍镜分档 · 镜头 / 开火</h3>';
+    R.scopes.forEach(function (s) {
+      var why;
+      if (s.key === 'hip') why = '占全局 ' + s.camPct + '%：贴脸转视角要快，又不能一碰就飞';
+      else if (s.key === 'x2' || s.key === 'x3') why = '占全局 ' + s.camPct + '%：跟枪速度与精度折中';
+      else why = '占全局 ' + s.camPct + '%：倍数越高越要细腻'
+        + (S.profile === 'steady' ? '（稳健曲线已额外压低）' : S.profile === 'aggressive' ? '（激进曲线已抬高）' : '');
+      html += '<div class="item"><div class="n">' + s.label + '</div>'
+        + '<div class="v">' + s.cam + '<small>镜头</small> / ' + s.fire + '<small>开火</small></div>'
+        + '<div class="r">' + why + '</div></div>';
+    });
+    html += '</div>';
+
+    if (R.gyro) {
+      html += '<div class="grp"><h3>陀螺仪</h3>';
+      html += item('陀螺仪灵敏度', R.gyro.total, '总滑屏 × ' + R.gyro.mul
+        + '（= 1.09 × (40 ÷ 平均角速度 ' + R.gyro.omega + ')^0.25）：转动越快，需要越低');
+      html += item('陀螺仪垂直灵敏度', R.gyro.v, '取陀螺仪灵敏度的 85%：垂直主要修压枪，宁稳勿飘');
+      html += item('陀螺仪水平灵敏度', R.gyro.h, '独立滑条，基准 100：先留 100 试，不够再单独加');
+      html += item('陀螺仪开火灵敏度', R.gyro.fire, '× ' + (R.gyro.stable ? '1.03（转动平稳，开火可略高）' : '0.97（转动偏抖，开火收一点）'));
+      html += item('陀螺仪开火垂直灵敏度', R.gyro.fireV, '开火灵敏度的 85%，和「开火垂直」一起决定压枪手感');
+      html += item('陀螺仪 MDV', R.gyro.mdv.toFixed(2), '与滑屏 MDV 同源（本机长宽比），按分辨率填');
+      html += '</div>';
+    } else {
+      html += '<div class="note">陀螺仪未完成（' + (S.gyro.status === 'skipped' ? S.gyro.note : '未测试')
+        + '），已跳过陀螺仪相关参数。若你平时用陀螺仪辅助，建议回到第 4 步补测。</div>';
+    }
+
+    html += '<div class="note">当前：手感偏移 ' + (S.offset > 0 ? '+' : '') + S.offset + '%　·　倍镜曲线 '
+      + ({ steady: '稳健', tactical: '均衡', aggressive: '激进' }[S.profile] || '均衡') + '　·　缺项：'
+      + (S.metrics.speedWps == null ? '手速 ' : '')
+      + (S.metrics.rangeRatio == null ? '范围 ' : '')
+      + (S.metrics.stabPm == null ? '稳定 ' : '')
+      + '（缺项按中档处理，会明显影响精度）</div>';
+
+    $('#resultBody').innerHTML = html;
+  }
+
+  /* =========================================================
+     12. 复制清单
+     ========================================================= */
+  function buildText() {
+    var R = S.result;
+    if (!R) return '';
+    var f = R.feat;
+    var L = [];
+    L.push('三角洲行动手游 · 灵敏度调校清单');
+    L.push('设备：' + S.device.w + '×' + S.device.h + ' @' + S.device.dpr + 'x　' + (S.device.fps || '—') + 'Hz');
+    L.push('特征：手速' + LABEL.speed[f.speed] + ' / 范围' + LABEL.range[f.range]
+      + ' / 稳定' + LABEL.stab[f.stab] + ' / 风格' + LABEL.style[f.style]);
+    L.push('校准：手感偏移 ' + (S.offset > 0 ? '+' : '') + S.offset + '%　倍镜曲线 '
+      + ({ steady: '稳健', tactical: '均衡', aggressive: '激进' }[S.profile] || '均衡'));
+    L.push('');
+    L.push('【滑屏 · 全局】');
+    L.push('总滑屏灵敏度：' + R.swipe.total);
+    L.push('总滑屏水平灵敏度：' + R.swipe.h);
+    L.push('总滑屏垂直灵敏度：' + R.swipe.v);
+    L.push('滑屏 MDV：' + R.mdv.toFixed(2));
+    L.push('滑屏开火 MDV：' + R.mdv.toFixed(2));
+    L.push('');
+    L.push('【镜头灵敏度】');
+    L.push('转向灵敏度：' + R.turn.cam);
+    R.scopes.forEach(function (s) { L.push(s.label + '：' + s.cam); });
+    L.push('');
+    L.push('【开火灵敏度】');
+    L.push('转向灵敏度：' + R.turn.fire);
+    L.push('总开火灵敏度：' + R.fire.total);
+    L.push('总开火水平灵敏度：' + R.fire.h);
+    L.push('总开火垂直灵敏度：' + R.fire.v);
+    R.scopes.forEach(function (s) { L.push(s.label + '：' + s.fire); });
+    if (R.gyro) {
+      L.push('');
+      L.push('【陀螺仪】');
+      L.push('陀螺仪灵敏度：' + R.gyro.total);
+      L.push('陀螺仪垂直灵敏度：' + R.gyro.v);
+      L.push('陀螺仪水平灵敏度：' + R.gyro.h);
+      L.push('陀螺仪开火灵敏度：' + R.gyro.fire);
+      L.push('陀螺仪开火垂直灵敏度：' + R.gyro.fireV);
+      L.push('陀螺仪 MDV：' + R.gyro.mdv.toFixed(2));
+    }
+    L.push('');
+    L.push('※ 以上为初始推荐值，需进训练场微调。');
+    return L.join('\n');
+  }
+
+  function copyResult() {
+    if (!S.result) { toast('先生成推荐值'); return; }
+    var txt = buildText();
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = txt;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, txt.length);
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      toast(ok ? '已复制清单' : '复制失败，请长按下方结果手动选择');
+      if (!ok) showManualCopy(txt);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function () { toast('已复制清单'); }, fallback);
+    } else { fallback(); }
+  }
+
+  function showManualCopy(txt) {
+    var out = $('#tipOut');
+    out.innerHTML = '<textarea readonly style="width:100%;height:180px;margin-top:10px;border-radius:10px;'
+      + 'background:#0e151d;color:#e8eef5;border:1px solid #27333f;padding:10px;font-size:12px">'
+      + txt.replace(/</g, '&lt;') + '</textarea>';
+  }
+
+  /* =========================================================
+     13. 训练场微调
+     ========================================================= */
+  function bumpTotal(p, d) {
+    var base = p.swipe.total;
+    if (!base) return;
+    var next = ci(base + d, TOT_MIN, TOT_MAX);
+    var k = next / base;
+    p.swipe.total = next;
+    // 总滑屏动了，派生项等比跟随；水平/垂直是独立滑条，不跟着动
+    p.turn.cam = ci(p.turn.cam * k, 1, 200);
+    p.turn.fire = ci(p.turn.fire * k, 1, 200);
+    p.fire.total = ci(p.fire.total * k, 20, 200);
+    p.scopes.forEach(function (s) {
+      s.cam = ci(s.cam * k, 1, 200);
+      s.fire = ci(s.fire * k, 1, 200);
+    });
+    if (p.gyro) {
+      p.gyro.total = ci(p.gyro.total * k, 40, 200);
+      p.gyro.v = ci(p.gyro.v * k, 1, 200);
+      p.gyro.fire = ci(p.gyro.fire * k, 1, 200);
+      p.gyro.fireV = ci(p.gyro.fireV * k, 1, 200);
+    }
+  }
+
+  function scopeByKey(p, keys, dc, df) {
+    p.scopes.forEach(function (s) {
+      if (keys.indexOf(s.key) < 0) return;
+      s.cam = ci(s.cam + dc, 1, 200);
+      s.fire = ci(s.fire + df, 1, 200);
+    });
+  }
+
+  var TIPS = [
+    {
+      id: 'drag', label: '压枪下拖吃力',
+      why: '开火垂直 +4、滑屏垂直 +3：下拖行程更省力，弹道更容易压住',
+      apply: function (p) { p.fire.v = ci(p.fire.v + 4, 1, 200); p.swipe.v = ci(p.swipe.v + 3, 1, 200); }
+    },
+    {
+      id: 'turn', label: '转身太慢 / 跟不上',
+      why: '总滑屏 +5，转向、开火、倍镜等比跟随：整体转身半径变小，代价是精度略降',
+      apply: function (p) { bumpTotal(p, 5); }
+    },
+    {
+      id: 'over', label: '准星老是甩过头',
+      why: '总滑屏 −4，派生项等比起降：先降总量，再单独补倍镜',
+      apply: function (p) { bumpTotal(p, -4); }
+    },
+    {
+      id: 'adsloose', label: '开镜跟枪太飘（红点/2倍）',
+      why: '红点/全息、2 倍的镜头与开火各 −3：中低倍降一点，跟枪更贴',
+      apply: function (p) { scopeByKey(p, ['hip', 'x2'], -3, -3); }
+    },
+    {
+      id: 'adsdrag', label: '开镜拖枪吃力（红点/2倍）',
+      why: '红点/全息、2 倍的镜头与开火各 +3：中低倍需要更快的跟枪位移',
+      apply: function (p) { scopeByKey(p, ['hip', 'x2'], 3, 3); }
+    },
+    {
+      id: 'highjump', label: '高倍镜瞄准太跳',
+      why: '4/5/6/7 倍镜头各 −3、开火各 −2：远距离只要细腻，不要快',
+      apply: function (p) { scopeByKey(p, ['x4', 'x5', 'x6', 'x7'], -3, -2); }
+    },
+    {
+      id: 'hightrack', label: '高倍镜跟移动靶吃力',
+      why: '4/5/6/7 倍镜头各 +3、开火各 +2：单项小步长，避免一次拉太多',
+      apply: function (p) { scopeByKey(p, ['x4', 'x5', 'x6', 'x7'], 3, 2); }
+    },
+    {
+      id: 'gyroDrift', label: '陀螺仪太飘',
+      why: '陀螺仪 −5、垂直 −4：先收总量，再收垂直',
+      apply: function (p) { if (p.gyro) { p.gyro.total = ci(p.gyro.total - 5, 40, 200); p.gyro.v = ci(p.gyro.v - 4, 1, 200); } }
+    },
+    {
+      id: 'gyroSlow', label: '陀螺仪跟不上',
+      why: '陀螺仪 +5、垂直 +4：转动幅度小的玩家需要更高换算率',
+      apply: function (p) { if (p.gyro) { p.gyro.total = ci(p.gyro.total + 5, 40, 200); p.gyro.v = ci(p.gyro.v + 4, 1, 200); } }
+    },
+    {
+      id: 'muzzle', label: '枪口一直往上飘（压不住）',
+      why: '开火垂直 +5、滑屏垂直 +2：先加垂直，再谈整体灵敏度',
+      apply: function (p) { p.fire.v = ci(p.fire.v + 5, 1, 200); p.swipe.v = ci(p.swipe.v + 2, 1, 200); }
+    }
+  ];
+
+  function applyTip(tip) {
+    if (!S.result) { toast('先生成推荐值'); return; }
+    var before = JSON.parse(JSON.stringify({
+      swipe: S.result.swipe, turn: S.result.turn, fire: S.result.fire,
+      scopes: S.result.scopes, gyro: S.result.gyro
+    }));
+    var p = JSON.parse(JSON.stringify(before));
+    tip.apply(p);
+
+    var diffs = [];
+    function push(name, a, b) { if (a !== b) diffs.push({ name: name, a: a, b: b }); }
+    push('总滑屏灵敏度', before.swipe.total, p.swipe.total);
+    push('总滑屏水平灵敏度', before.swipe.h, p.swipe.h);
+    push('总滑屏垂直灵敏度', before.swipe.v, p.swipe.v);
+    push('镜头转向灵敏度', before.turn.cam, p.turn.cam);
+    push('开火转向灵敏度', before.turn.fire, p.turn.fire);
+    push('总开火灵敏度', before.fire.total, p.fire.total);
+    push('总开火水平灵敏度', before.fire.h, p.fire.h);
+    push('总开火垂直灵敏度', before.fire.v, p.fire.v);
+    before.scopes.forEach(function (s, i) {
+      push(s.label + ' · 镜头', s.cam, p.scopes[i].cam);
+      push(s.label + ' · 开火', s.fire, p.scopes[i].fire);
+    });
+    if (before.gyro && p.gyro) {
+      push('陀螺仪灵敏度', before.gyro.total, p.gyro.total);
+      push('陀螺仪垂直灵敏度', before.gyro.v, p.gyro.v);
+      push('陀螺仪开火灵敏度', before.gyro.fire, p.gyro.fire);
+    }
+
+    if (!diffs.length) {
+      $('#tipOut').innerHTML = '<div class="diff"><div class="dh">「' + tip.label + '」当前没有可调整项'
+        + (tip.id.indexOf('gyro') === 0 ? '（陀螺仪未测试）' : '') + '</div></div>';
+      return;
+    }
+
+    var html = '<div class="diff"><div class="dh">「' + tip.label + '」→ ' + diffs.length + ' 项调整</div><ul>';
+    diffs.forEach(function (d) {
+      html += '<li><span>' + d.name + '</span><span><span class="ov2">' + d.a + '</span>'
+        + ' <span class="arw">→</span> <span class="nv">' + d.b + '</span></span></li>';
+    });
+    html += '</ul><div class="why">' + tip.why + '</div></div>';
+    $('#tipOut').innerHTML = html;
+  }
+
+  /* =========================================================
+     14. 步骤标记 / 导航
+     ========================================================= */
+  function markStep(cardId, done) {
+    var btn = $('.steps button[data-go="' + cardId + '"]');
+    if (btn) btn.classList.toggle('done', !!done);
+  }
+
+  function scrollToCard(id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    var main = $('#main');
+    var top = el.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop - 8;
+    main.scrollTo({ top: top, behavior: 'smooth' });
+  }
+
+  /* =========================================================
+     15. 事件绑定
+     ========================================================= */
+  function bind() {
+    // 步骤导航
+    $('#steps').addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-go]');
+      if (b) scrollToCard(b.getAttribute('data-go'));
+    });
+    $('#jumpResult').addEventListener('click', function () { scrollToCard('card-result'); });
+
+    // 竖屏提示
+    var rot = $('#rotate');
+    function checkOrient() {
+      var portrait = window.innerHeight > window.innerWidth;
+      var small = Math.min(window.innerWidth, window.innerHeight) < 560;
+      if (portrait && small) rot.classList.add('show'); else rot.classList.remove('show');
+      readDevice();
+      updateSpeedUI(); updateRangeUI(); updateStabUI();
+      if (S.result) renderResult();
+    }
+    $('#rotateOk').addEventListener('click', function () { rot.classList.remove('show'); });
+    window.addEventListener('orientationchange', function () { setTimeout(checkOrient, 260); });
+    window.addEventListener('resize', checkOrient);
+    checkOrient();
+
+    // 触控采样率
+    $('#segTouch').addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-val]');
+      if (!b) return;
+      S.device.sampling = b.getAttribute('data-val');
+      $$('#segTouch button').forEach(function (x) { x.classList.toggle('on', x === b); });
+      $('#devTouch').textContent = S.device.sampling === 'low' ? '低 120Hz'
+        : S.device.sampling === 'high' ? '高 240Hz+' : '中 180Hz';
+      if (S.result) compute();
+    });
+    $$('#segTouch button')[1].classList.add('on');
+
+    // 手感偏移 / 倍镜曲线 / MDV 口径
+    function bindSeg(sel, apply) {
+      var seg = $(sel);
+      if (!seg) return;
+      seg.addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-val]');
+        if (!b) return;
+        $$('button', seg).forEach(function (x) { x.classList.toggle('on', x === b); });
+        apply(b.getAttribute('data-val'));
+        if (S.result) compute();
+      });
+    }
+    bindSeg('#segOffset', function (v) { S.offset = parseInt(v, 10) || 0; });
+    bindSeg('#segProfile', function (v) { S.profile = v; });
+    bindSeg('#segMdv', function (v) { S.mdvMode = v; });
+
+    // 默认选中：偏移 0 / 均衡曲线 / 按设备长宽比
+    function markSeg(sel, val) {
+      var seg = $(sel);
+      if (!seg) return;
+      $$('button', seg).forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-val') === val); });
+    }
+    markSeg('#segOffset', '0');
+    markSeg('#segProfile', 'tactical');
+    markSeg('#segMdv', 'ratio');
+
+    // 测试重测
+    $('#resetSpeed').addEventListener('click', resetSpeed);
+    $('#resetRange').addEventListener('click', resetRange);
+    $('#resetStab').addEventListener('click', resetStab);
+
+    // 陀螺仪
+    $('#gyroBtn').addEventListener('click', function () {
+      if (S.gyro.status === 'done') { toast('已完成，想重测请刷新页面'); return; }
+      startGyro();
+    });
+    $('#gyroSkip').addEventListener('click', function () {
+      gyroSkip('用户跳过陀螺仪测试');
+    });
+
+    // 特征手动覆盖
+    $$('.seg[data-group]').forEach(function (seg) {
+      seg.addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-val]');
+        if (!b) return;
+        var k = seg.getAttribute('data-group');
+        var v = b.getAttribute('data-val');
+        if (v === 'auto') { S.feat.ov[k] = false; }
+        else { S.feat.ov[k] = true; S.feat[k] = v; }
+        refreshFeatures();
+        if (S.result) compute();
+      });
+    });
+
+    // 计算 / 复制
+    $('#calcBtn').addEventListener('click', function () {
+      compute();
+      toast('已生成推荐值');
+      scrollToCard('card-result');
+    });
+    $('#copyBtn').addEventListener('click', copyResult);
+
+    // 微调
+    var tipsHtml = '';
+    TIPS.forEach(function (t, i) { tipsHtml += '<button data-tip="' + i + '">' + t.label + '</button>'; });
+    $('#tips').innerHTML = tipsHtml;
+    $('#tips').addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-tip]');
+      if (!b) return;
+      applyTip(TIPS[parseInt(b.getAttribute('data-tip'), 10)]);
+    });
+
+    // 首次交互后测刷新率（避免占用首屏）
+    var once = false;
+    function kick() {
+      if (once) return;
+      once = true;
+      measureRefresh();
+      document.removeEventListener('pointerdown', kick);
+    }
+    document.addEventListener('pointerdown', kick, { passive: true });
+  }
+
+  /* =========================================================
+     16. Service Worker 注册（HTTPS / localhost 才注册）
+     ========================================================= */
+  function registerSW() {
+    if (!('serviceWorker' in navigator)) return;
+    var host = location.hostname;
+    var secure = location.protocol === 'https:' || host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+    if (!secure) {
+      console.warn('[sw] 非安全上下文（需要 HTTPS 或 localhost），已跳过注册');
+      return;
+    }
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js', { scope: './' }).then(function (reg) {
+        console.log('[sw] registered, scope =', reg.scope);
+      }).catch(function (err) {
+        console.warn('[sw] register failed:', err);
+      });
+    });
+  }
+
+  /* =========================================================
+     17. 启动
+     ========================================================= */
+  function init() {
+    readDevice();
+    bind();
+    refreshFeatures();
+    updateSpeedUI();
+    updateRangeUI();
+    updateStabUI();
+    setGyroUI(0, '未测试');
+    registerSW();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>
